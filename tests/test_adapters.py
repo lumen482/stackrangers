@@ -242,6 +242,14 @@ class Installer(unittest.TestCase):
         self.assertRegex(head, r"tools: \['read', 'search', 'execute'\]")
         self.assertTrue(os.path.isfile(self.path("AGENTS.md")))
         self.assertIn("AGENTS.md created", out)
+        self.assertIn("Next steps:", out)
+        self.assertIn("/ranger-build", out)
+
+    def test_install_prints_next_steps_per_target(self):
+        out = self.run_install("codex")
+        self.assertIn("Next steps:", out)
+        self.assertIn("$ranger-build", out)
+        self.assertNotIn("Next steps:", self.run_dry_run("cursor"))
 
     def test_kiro_layout_and_hook_contract(self):
         self.run_install("kiro")
@@ -598,9 +606,23 @@ class Installer(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.path(".agents", "skills", "ranger-build", "SKILL.md")))
 
     def test_methodology_skills_match_the_payload(self):
-        payload = set(os.listdir(os.path.join(ROOT, "claude", "skills"))) - {"ranger-setup"}
-        self.assertEqual(set(install.METHODOLOGY_SKILLS),
-                         {name for name in payload if not name.startswith("ranger-")})
+        payload = set(os.listdir(os.path.join(ROOT, "claude", "skills")))
+        self.assertEqual(set(install.METHODOLOGY_SKILLS) | set(install.COMMAND_SKILLS), payload)
+        self.assertFalse(set(install.METHODOLOGY_SKILLS) & set(install.COMMAND_SKILLS))
+
+    def test_command_skills_get_the_ranger_prefix(self):
+        self.run_install("cursor")
+        root = self.path(".agents", "skills")
+        for name in install.COMMAND_SKILLS:
+            if name == "setup":
+                self.assertFalse(os.path.exists(os.path.join(root, "setup")))
+                self.assertFalse(os.path.exists(os.path.join(root, "ranger-setup")))
+                continue
+            self.assertFalse(os.path.exists(os.path.join(root, name)), name)
+            with open(os.path.join(root, "ranger-" + name, "SKILL.md"), encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertRegex(text, r"(?m)^name: ranger-" + re.escape(name) + "$")
+            self.assertNotIn("/ranger:", text)
 
     def test_unmerge_config_keeps_other_tools_hooks(self):
         existing = {"version": 1, "hooks": {

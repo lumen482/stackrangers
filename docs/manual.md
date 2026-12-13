@@ -56,10 +56,10 @@ claude plugin install ranger@stackrangers
 
 If you already have an interactive Claude Code session, the chat equivalents are
 `/plugin marketplace add mmeneze/stackrangers` and `/plugin install ranger@stackrangers`.
-Open a new Claude Code session in the target project. Run `/ranger:ranger-setup` once.
+Open a new Claude Code session in the target project. Run `/ranger:setup` once.
 It checks Python, creates `CLAUDE.md` from the template when there is none and prints
 the optional allowlist for `.claude/settings.json` (plugins cannot set permissions).
-Then run `/ranger:ranger-build <description>` in the Claude Code chat.
+Then run `/ranger:build <description>` in the Claude Code chat.
 
 In the plugin, the gate also checks the agent's file edits (Edit, Write) and denies changes to
 the guardrails: `.claude/hooks/`, the settings files, the installed plugins and the plugin
@@ -402,7 +402,8 @@ See `.claude/skills/eval-harness/resources/tasks-schema.md`.
 
 ## 13. Updating
 
-Plugin: `/plugin update`. Copy: run the installer again; it replaces the team's files and keeps
+Plugin: `claude plugin marketplace update stackrangers`, then
+`claude plugin update ranger@stackrangers` and restart Claude Code (in the chat: `/plugin`). Copy: run the installer again; it replaces the team's files and keeps
 yours. Check the CHANGELOG for what changed and any upgrade notes.
 
 ## 14. Troubleshooting
@@ -427,7 +428,10 @@ preset it names) is missing or invalid. Fix it by hand, or run the installer aga
 `/ranger-build` again; it resumes from the spec's first unchecked criterion.
 
 **StackRangers skills do not show up in Claude Code.** Run `claude plugin list` in the
-terminal and look for `ranger@stackrangers` with status enabled. Reopen Claude Code at the
+terminal and look for `ranger@stackrangers` with status enabled and `Scope: user`. A plugin
+installed with `Scope: project` loads only in the folder where it was installed, and an old
+version stays old until you update it (see [Updating](#13-updating)): run
+`claude plugin install ranger@stackrangers` again from any folder to install it for your user. Reopen Claude Code at the
 project root and type `/ranger:` to see the plugin's skills.
 For a project-local copy, check that `.claude/skills/ranger-build/SKILL.md` exists and
 use `/ranger-build` from the project root.
