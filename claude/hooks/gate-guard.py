@@ -193,11 +193,14 @@ def _git_push_gate(command):
     `git push origin`, `git push origin HEAD`, a $(...) refspec): it would push whatever
     is checked out, which may be main. Returns "deploy-push-main" when it names main or
     master. Returns None for a push of a named, non-main branch, which stays routine."""
-    for segment in re.split(r"[;&|\n]+", command):
-        if not GIT_PUSH.search(segment):
+    for segment in re.split(r"[;&|\n(){}]+", command):
+        # A quoted binary (`'git' push`, `"git" push`) is the same command:
+        # drop the surrounding quote pair of the first token (#33).
+        plain = re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())
+        if not GIT_PUSH.search(plain):
             continue
         try:
-            words = shlex.split(segment)
+            words = shlex.split(plain)
         except ValueError:
             return "deploy-push"
         if "push" not in words:
