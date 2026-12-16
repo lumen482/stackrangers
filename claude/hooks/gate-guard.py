@@ -188,12 +188,64 @@ def load_policy(path):
 GIT_PUSH = re.compile(r"\bgit\b(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b", re.IGNORECASE)
 
 
+def _segments(command):
+    """Split on ; & | newline and on grouping parens/braces, but never inside
+    a substitution (`$(...)`, `${...}`) or quotes (#33 review)."""
+    segments, buf = [], []
+    stack = []  # open contexts: '$(', '${', '(', '"', "'"
+    i = 0
+    while i < len(command):
+        ch = command[i]
+        nxt = command[i + 1] if i + 1 < len(command) else ""
+        if stack and stack[-1] == "'":
+            if ch == "'":
+                stack.pop()
+            buf.append(ch)
+        elif stack and stack[-1] == '"':
+            if ch == "\\" and nxt:
+                buf.append(ch + nxt); i += 2; continue
+            if ch == '"':
+                stack.pop()
+            buf.append(ch)
+        elif ch == "\\" and nxt:
+            buf.append(ch + nxt); i += 2; continue
+        elif ch in "'\"":
+            stack.append(ch); buf.append(ch)
+        elif ch == "$" and nxt == "(":
+            stack.append("$("); buf.append(ch + nxt); i += 2; continue
+        elif ch == "$" and nxt == "{":
+            stack.append("${"); buf.append(ch + nxt); i += 2; continue
+        elif ch == "(":
+            stack.append("(")
+            if len(stack) == 1:
+                segments.append("".join(buf)); buf = []
+            else:
+                buf.append(ch)
+        elif ch == ")" and stack and stack[-1] in ("(", "$("):
+            closed = stack.pop()
+            if closed == "$(":
+                buf.append(ch)  # end of a substitution, not a group boundary
+            elif not stack:
+                segments.append("".join(buf)); buf = []
+            else:
+                buf.append(ch)
+        elif ch == "}" and stack and stack[-1] == "${":
+            stack.pop(); buf.append(ch)
+        elif ch in ";|&\n" and not stack:
+            segments.append("".join(buf)); buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    segments.append("".join(buf))
+    return [s for s in segments if s.strip()]
+
+
 def _git_push_gate(command):
     """Returns "deploy-push" when a `git push` names no explicit branch (bare `git push`,
     `git push origin`, `git push origin HEAD`, a $(...) refspec): it would push whatever
     is checked out, which may be main. Returns "deploy-push-main" when it names main or
     master. Returns None for a push of a named, non-main branch, which stays routine."""
-    for segment in re.split(r"[;&|\n(){}]+", command):
+    for segment in _segments(command):
         # A quoted binary (`'git' push`, `"git" push`) is the same command:
         # drop the surrounding quote pair of the first token (#33).
         plain = re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())

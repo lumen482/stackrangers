@@ -90,6 +90,12 @@ SCENARIOS = [
     ('ask', '(git push origin main)'),
     ('allow', '(git push origin feature/x) && echo done'),
     ('ask', "'git' push origin main"),
+    # Substitutions must not be cut by grouping-character splitting:
+    ('ask', 'git -C ${REPO} push'),
+    ('ask', 'git -C "$(pwd)" push origin HEAD'),
+    ('ask', 'git -C $(pwd) push'),
+    ('ask', 'git -C ${REPO} push origin $(git branch --show-current)'),
+    ('ask', 'git -c core.x={a} push'),
     ('allow', '(ls -la)'),
     ('allow', 'git push origin feat/main-menu'),
     ('allow', 'git checkout feat && cat .claude/settings.json'),
