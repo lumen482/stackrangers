@@ -189,10 +189,11 @@ GIT_PUSH = re.compile(r"\bgit\b(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+push\b", re.IGNOR
 
 
 def _segments(command):
-    """Split on ; & | newline and on grouping parens/braces, but never inside
-    a substitution (`$(...)`, `${...}`) or quotes (#33 review)."""
+    """Split on ; & | newline and on grouping parens/braces, also inside
+    `$(...)` (a substitution is a command list too), but never inside
+    `${...}`, quotes or backticks (#33 review)."""
     segments, buf = [], []
-    stack = []  # open contexts: '$(', '${', '(', '"', "'"
+    stack = []  # open contexts: '$(', '${', '(', '"', "'", '`'
     i = 0
     while i < len(command):
         ch = command[i]
@@ -201,14 +202,16 @@ def _segments(command):
             if ch == "'":
                 stack.pop()
             buf.append(ch)
-        elif stack and stack[-1] == '"':
+        elif stack and stack[-1] in ('"', "`"):
             if ch == "\\" and nxt:
                 buf.append(ch + nxt); i += 2; continue
-            if ch == '"':
+            if ch == stack[-1]:
                 stack.pop()
             buf.append(ch)
         elif ch == "\\" and nxt:
             buf.append(ch + nxt); i += 2; continue
+        elif ch == "`":
+            stack.append("`"); buf.append(ch)
         elif ch in "'\"":
             stack.append(ch); buf.append(ch)
         elif ch == "$" and nxt == "(":
@@ -224,16 +227,19 @@ def _segments(command):
         elif ch == ")" and stack and stack[-1] in ("(", "$("):
             closed = stack.pop()
             if closed == "$(":
-                buf.append(ch)  # end of a substitution, not a group boundary
+                # End of a substitution: not a group boundary, but the
+                # command list inside it was already split above.
+                buf.append(ch)
             elif not stack:
                 segments.append("".join(buf)); buf = []
             else:
                 buf.append(ch)
         elif ch == "}" and stack and stack[-1] == "${":
             stack.pop(); buf.append(ch)
-        elif ch in ";|&\n" and not any(ctx in ("$(", "${", '"', "'") for ctx in stack):
-            # A plain ( ... ) group still runs ; && || | as separate
-            # commands, so only substitutions and quotes suppress the split.
+        elif ch in ";|&\n" and not any(ctx in ("${", '"', "'", "`") for ctx in stack):
+            # Command lists keep separate commands: plain ( ... ) groups and
+            # $(...) substitutions both run ; && || | as separate commands,
+            # so only ${...}, quotes and backticks suppress the split.
             segments.append("".join(buf)); buf = []
         else:
             buf.append(ch)

@@ -101,6 +101,10 @@ SCENARIOS = [
     ('ask', '(git push origin feat; git push upstream)'),
     ('ask', '(echo push a b; git push)'),
     ('allow', '(git push origin feat; git push origin other)'),
+    # A command substitution is also a command list:
+    ('ask', 'x=$(git push origin feat; git push)'),
+    ('ask', 'echo $(git push origin feat && git push)'),
+    ('allow', 'x=$(git push origin feat; git push origin other)'),
     ('allow', '(ls -la)'),
     ('allow', 'git push origin feat/main-menu'),
     ('allow', 'git checkout feat && cat .claude/settings.json'),

@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.4 — substitutions split like groups
+- **gate-guard push gate**: `;`, `&&`, `||`, `|` and newlines are now also split inside `$(...)` (a substitution is a command list), so `x=$(git push origin feat; git push)` is caught again; `${...}`, quotes and backticks stay intact.
+
 ## v3.3.3 — group splitting inside subshells
 - **gate-guard push gate**: inside a plain `( ... )` group the split still cuts on `;`, `&&`, `||`, `|` and newlines (only `$(...)`, `${...}` and quoted text are protected), so `(git push origin feat && git push)` is caught again. Scanner-based, with the maintainer's examples pinned as scenarios.
 
