@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.3 — group splitting inside subshells
+- **gate-guard push gate**: inside a plain `( ... )` group the split still cuts on `;`, `&&`, `||`, `|` and newlines (only `$(...)`, `${...}` and quoted text are protected), so `(git push origin feat && git push)` is caught again. Scanner-based, with the maintainer's examples pinned as scenarios.
+
 ## v3.3.2 — push gate covers subshells and substitutions
 - **gate-guard push gate**: `(git push ...)` subshells and quoted binaries (`'git' push ...`) are caught again, while `$(...)`, `${...}` and quoted text are never split, so `git -C ${REPO} push` and friends stay `ask` (they already were on main). The split is a small scanner instead of a blind regex; scenarios cover both directions.
 

@@ -231,7 +231,9 @@ def _segments(command):
                 buf.append(ch)
         elif ch == "}" and stack and stack[-1] == "${":
             stack.pop(); buf.append(ch)
-        elif ch in ";|&\n" and not stack:
+        elif ch in ";|&\n" and not any(ctx in ("$(", "${", '"', "'") for ctx in stack):
+            # A plain ( ... ) group still runs ; && || | as separate
+            # commands, so only substitutions and quotes suppress the split.
             segments.append("".join(buf)); buf = []
         else:
             buf.append(ch)

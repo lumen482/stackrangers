@@ -96,6 +96,11 @@ SCENARIOS = [
     ('ask', 'git -C $(pwd) push'),
     ('ask', 'git -C ${REPO} push origin $(git branch --show-current)'),
     ('ask', 'git -c core.x={a} push'),
+    # Inside a plain ( ... ) group, ; && || | still separate commands:
+    ('ask', '(git push origin feat && git push)'),
+    ('ask', '(git push origin feat; git push upstream)'),
+    ('ask', '(echo push a b; git push)'),
+    ('allow', '(git push origin feat; git push origin other)'),
     ('allow', '(ls -la)'),
     ('allow', 'git push origin feat/main-menu'),
     ('allow', 'git checkout feat && cat .claude/settings.json'),
