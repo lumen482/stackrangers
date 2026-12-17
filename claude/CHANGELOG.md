@@ -3,6 +3,9 @@
 The installed version is in `.claude/VERSION`. Format: SemVer. When you change the team, bump
 the version here and in `VERSION`, and describe the change.
 
+## v3.3.5 — push gate can never be looser than the old split
+- **gate-guard push gate**: the decision is now the strictest of the scanner split and the previous flat `re.split(r"[;&|\n]+")`, so nesting forms the scanner keeps whole (e.g. `$(...)` inside `${...}`) can only add `ask`, never drop one that `main` caught. Pinned with `echo ${X:-$(git push origin feat; git push)}`.
+
 ## v3.3.4 — substitutions split like groups
 - **gate-guard push gate**: `;`, `&&`, `||`, `|` and newlines are now also split inside `$(...)` (a substitution is a command list), so `x=$(git push origin feat; git push)` is caught again; `${...}`, quotes and backticks stay intact.
 

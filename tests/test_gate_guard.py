@@ -105,6 +105,8 @@ SCENARIOS = [
     ('ask', 'x=$(git push origin feat; git push)'),
     ('ask', 'echo $(git push origin feat && git push)'),
     ('allow', 'x=$(git push origin feat; git push origin other)'),
+    # Never looser than the old split, whatever the nesting:
+    ('ask', 'echo ${X:-$(git push origin feat; git push)}'),
     ('allow', '(ls -la)'),
     ('allow', 'git push origin feat/main-menu'),
     ('allow', 'git checkout feat && cat .claude/settings.json'),

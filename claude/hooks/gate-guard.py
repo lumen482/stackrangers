@@ -252,32 +252,42 @@ def _git_push_gate(command):
     """Returns "deploy-push" when a `git push` names no explicit branch (bare `git push`,
     `git push origin`, `git push origin HEAD`, a $(...) refspec): it would push whatever
     is checked out, which may be main. Returns "deploy-push-main" when it names main or
-    master. Returns None for a push of a named, non-main branch, which stays routine."""
-    for segment in _segments(command):
-        # A quoted binary (`'git' push`, `"git" push`) is the same command:
-        # drop the surrounding quote pair of the first token (#33).
-        plain = re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())
-        if not GIT_PUSH.search(plain):
-            continue
-        try:
-            words = shlex.split(plain)
-        except ValueError:
-            return "deploy-push"
-        if "push" not in words:
-            return "deploy-push"
-        args = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
-        refspecs = args[1:]  # args[0] is the remote
-        if not refspecs or any(r.split(":")[0] in ("HEAD", "@") for r in refspecs):
-            return "deploy-push"
-        if any("$" in r or "`" in r for r in refspecs):
-            return "deploy-push"  # e.g. $(git branch --show-current): may resolve to main
-        for r in refspecs:
-            dest = r.lstrip("+").split(":")[-1]
-            if dest.startswith("refs/heads/"):
-                dest = dest[len("refs/heads/"):]
-            if dest in ("main", "master"):
-                return "deploy-push-main"
-    return None
+    master. Returns None for a push of a named, non-main branch, which stays routine.
+
+    The result is the strictest of the scanner split and the old flat split, so the
+    scanner can only add `ask` results and can never be looser than `main`, whatever
+    the nesting (#33 review)."""
+
+    def scan(segments):
+        for segment in segments:
+            # A quoted binary (`'git' push`, `"git" push`) is the same command:
+            # drop the surrounding quote pair of the first token (#33).
+            plain = re.sub(r"^([\"'])(\w+)\1(?=\s|$)", r"\2", segment.strip())
+            if not GIT_PUSH.search(plain):
+                continue
+            try:
+                words = shlex.split(plain)
+            except ValueError:
+                return "deploy-push"
+            if "push" not in words:
+                return "deploy-push"
+            args = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
+            refspecs = args[1:]  # args[0] is the remote
+            if not refspecs or any(r.split(":")[0] in ("HEAD", "@") for r in refspecs):
+                return "deploy-push"
+            if any("$" in r or "`" in r for r in refspecs):
+                return "deploy-push"  # e.g. $(git branch --show-current): may resolve to main
+            for r in refspecs:
+                dest = r.lstrip("+").split(":")[-1]
+                if dest.startswith("refs/heads/"):
+                    dest = dest[len("refs/heads/"):]
+                if dest in ("main", "master"):
+                    return "deploy-push-main"
+        return None
+
+    rank = {None: 0, "deploy-push-main": 1, "deploy-push": 2}
+    results = [scan(_segments(command)), scan(re.split(r"[;&|\n]+", command))]
+    return max(results, key=rank.__getitem__)
 
 
 def decide(command, policy):
